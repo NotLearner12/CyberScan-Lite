@@ -24,6 +24,7 @@ from services.hash_reputation_service import (
     get_hash_reputation,
     get_quick_scan_sha256_reputation,
 )
+from services.health_service import get_system_health
 from services.provider_usage_service import get_provider_usage_summary
 from services.report_service import create_scan_report
 from services.scan_service import scan_uploaded_file
@@ -63,9 +64,7 @@ def home():
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "ok",
-    }
+    return get_system_health()
 
 
 @app.get("/scan")

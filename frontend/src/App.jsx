@@ -306,31 +306,136 @@ function App() {
     }
 
     if (activeModule === 'about') {
-      const workspaceName = 'About';
-
       return (
-        <section className="workspace-card module-room reserved-workspace">
-          <div className="workspace-heading">
+        <section className="workspace-card module-room about-workspace">
+          <div className="workspace-heading about-hero">
             <div>
-              <p className="section-kicker">CyberScan Workspace</p>
-              <h2>{workspaceName}</h2>
+              <p className="section-kicker">CyberScan Lite</p>
+              <h2>About CyberScan Lite</h2>
               <p>
-                The {workspaceName.toLowerCase()} workspace is reserved for a
-                later product phase. The application shell and navigation are
-                ready without introducing placeholder product data.
+                File and hash safety analysis before opening unknown files.
               </p>
             </div>
 
-            <span className="module-status planned">Later phase</span>
+            <span className="about-stage">Local demo stage</span>
           </div>
 
-          <div className="placeholder-panel">
-            <h3>Workspace reserved</h3>
-            <p>
-              Existing Quick Scan functionality remains available from the
-              sidebar while this area is prepared for its dedicated experience.
-            </p>
+          <div className="about-grid about-overview-grid">
+            <article className="about-card about-card-wide">
+              <p className="about-card-label">About CyberScan Lite</p>
+              <h3>Evidence before opening a file</h3>
+              <p>
+                CyberScan Lite is a file-safety analysis web application that
+                helps users evaluate a file or SHA-256 hash before opening it.
+                It combines first-party backend analysis with external
+                reputation evidence to produce an explainable verdict instead
+                of raw scanner results alone.
+              </p>
+            </article>
+
+            <article className="about-card">
+              <p className="about-card-label">How It Works</p>
+              <h3>Signals are combined, not assumed</h3>
+              <p>
+                CyberScan validates the supplied input, gathers the checks
+                available for that mode, normalizes provider results, and
+                presents the evidence behind a verdict.
+              </p>
+            </article>
           </div>
+
+          <section className="about-section" aria-labelledby="about-scan-modes">
+            <div className="about-section-heading">
+              <p className="section-kicker">Quick Scan Modes</p>
+              <h3 id="about-scan-modes">Choose the evidence available</h3>
+            </div>
+
+            <div className="about-grid about-mode-grid">
+              <article className="about-card">
+                <h4>File Upload Scan</h4>
+                <p>
+                  The backend validates the uploaded file, computes hashes,
+                  performs local static checks, queries reputation providers
+                  using hashes, and returns a verdict with supporting evidence.
+                </p>
+              </article>
+
+              <article className="about-card">
+                <h4>SHA-256 Hash Check</h4>
+                <p>
+                  Submit one SHA-256 hash for reputation lookup only. No local
+                  file analysis is performed because the actual file is not
+                  provided.
+                </p>
+              </article>
+            </div>
+          </section>
+
+          <section className="about-section" aria-labelledby="about-verdicts">
+            <div className="about-section-heading">
+              <p className="section-kicker">Verdict Meanings</p>
+              <h3 id="about-verdicts">A verdict reflects available evidence</h3>
+            </div>
+
+            <div className="about-verdict-grid">
+              <article className="about-verdict about-verdict-clear">
+                <h4>No Known Threats Detected</h4>
+                <p>No known malicious evidence was found from the available checks.</p>
+              </article>
+
+              <article className="about-verdict about-verdict-suspicious">
+                <h4>Suspicious</h4>
+                <p>Warning signs or weak malicious indicators were found.</p>
+              </article>
+
+              <article className="about-verdict about-verdict-dangerous">
+                <h4>Dangerous</h4>
+                <p>Strong malicious evidence was found from one or more sources.</p>
+              </article>
+
+              <article className="about-verdict about-verdict-inconclusive">
+                <h4>Inconclusive</h4>
+                <p>The available evidence is not enough for a confident decision.</p>
+              </article>
+            </div>
+          </section>
+
+          <div className="about-grid about-information-grid">
+            <article className="about-card">
+              <p className="about-card-label">Reputation Providers</p>
+              <h3>Supporting signals, not guarantees</h3>
+              <p>
+                CyberScan uses VirusTotal, MalwareBazaar, Hybrid Analysis, and
+                CIRCL Hashlookup. Results are normalized so that <code>not_found</code>,
+                {' '}unavailable responses, and zero detections are not treated as
+                proof that a file is safe.
+              </p>
+            </article>
+
+            <article className="about-card about-limitations">
+              <p className="about-card-label">What CyberScan Lite Is Not</p>
+              <ul>
+                <li>Not an antivirus or a guarantee of file safety.</li>
+                <li>Does not execute files or detonate samples.</li>
+                <li>Does not replace endpoint protection software.</li>
+                <li>Cannot perform local file analysis in hash-only mode.</li>
+              </ul>
+            </article>
+          </div>
+
+          <section className="about-status-panel" aria-labelledby="about-current-status">
+            <div>
+              <p className="section-kicker">Current Status</p>
+              <h3 id="about-current-status">A local, demo-stage security project</h3>
+            </div>
+            <p>
+              CyberScan Lite includes scan history, downloadable reports,
+              provider usage tracking, and a dashboard for reviewing scan
+              activity. Public deployment, login/authentication, per-user
+              quotas, admin activity tracking, and a deeper threat
+              intelligence module are planned future improvements.
+            </p>
+          </section>
         </section>
       );
     }
@@ -342,7 +447,6 @@ function App() {
     <AppShell
       activeModule={activeModule}
       onNavigate={openModule}
-      onHome={returnToCommandHall}
     >
       {!activeModule && (
         <DashboardStats

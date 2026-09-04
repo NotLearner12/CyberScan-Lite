@@ -42,9 +42,37 @@ const PROVIDER_USAGE_STATUS_LABELS = {
   healthy: 'Healthy',
   attention: 'Attention',
   rate_limited: 'Rate Limited',
-  auth_error: 'Auth Error',
+  auth_error: 'Authentication Error',
   not_configured: 'Not Configured',
   unknown: 'Unknown',
+};
+
+const PROVIDER_USAGE_PRESENTATION = {
+  virustotal: {
+    description: 'Multi-engine reputation evidence',
+    quotaLabel: 'Not refreshed',
+    quotaHelper:
+      'CyberScan currently tracks its own VirusTotal requests. Provider account quota is not currently fetched.',
+  },
+  hybrid_analysis: {
+    description: 'Prior sandbox/report intelligence via hash lookup',
+    quotaLabel: 'Hash lookup quota not exposed',
+    quotaHelper:
+      'CyberScan uses Hybrid Analysis for hash lookup only. Submission quota does not represent this usage.',
+  },
+  malwarebazaar: {
+    description: 'Known-malware repository lookup',
+    quotaLabel: 'Not exposed',
+    quotaHelper:
+      "Community API uses fair-use access. Usage shown here is CyberScan's own request count.",
+  },
+  circl: {
+    description: 'Known-file and malicious-context lookup',
+    providerType: 'Public lookup',
+    quotaLabel: 'Not exposed',
+    quotaHelper:
+      'CIRCL Hashlookup is used as a public lookup service; provider-reported quota is not exposed.',
+  },
 };
 
 function normalizeKey(value) {
@@ -134,7 +162,7 @@ export function formatProviderUsageStatus(status) {
 export function getProviderUsageTone(status) {
   const key = normalizeKey(status);
 
-  if (key === 'healthy') {
+  if (key === 'ready' || key === 'healthy') {
     return 'healthy';
   }
 
@@ -153,12 +181,63 @@ export function getProviderUsageTone(status) {
   return 'neutral';
 }
 
-export function formatProviderUsageRemaining(value, source) {
+export function formatProviderUsageRemaining(value) {
   if (value !== null && value !== undefined && value !== '') {
     return String(value);
   }
 
-  return normalizeKey(source) === 'not_tracked' ? 'Not tracked' : 'Not exposed';
+  return 'Not exposed';
+}
+
+export function getProviderUsagePresentation(providerKey) {
+  const key = normalizeKey(providerKey);
+
+  return (
+    PROVIDER_USAGE_PRESENTATION[key] || {
+      description: 'Provider reputation context',
+      quotaLabel: 'Not exposed',
+      quotaHelper:
+        'CyberScan tracks its own provider activity. Provider account quota is not currently fetched.',
+    }
+  );
+}
+
+export function getProviderUsageMetrics(provider = {}) {
+  const count = (value) => {
+    if (value === null || value === undefined || value === '') {
+      return '—';
+    }
+
+    const numericValue = Number(value);
+    return Number.isFinite(numericValue) && numericValue >= 0
+      ? String(numericValue)
+      : '—';
+  };
+
+  return {
+    apiCallsToday: count(provider.api_calls_today),
+    cacheHitsToday: count(provider.cache_hits_today),
+    lastStatus: formatProviderUsageStatus(provider.status),
+  };
+}
+
+export function formatProviderHealthSummary(
+  summary,
+  providerCount = 0
+) {
+  const operational = Number(summary?.operational_providers);
+  const total = Number(summary?.total_providers);
+
+  if (
+    Number.isFinite(operational)
+    && Number.isFinite(total)
+    && operational >= 0
+    && total >= operational
+  ) {
+    return `${operational} / ${total} operational`;
+  }
+
+  return `${Number(providerCount) || 0} providers monitored`;
 }
 
 export function formatProviderAssessment(assessment, status = '') {

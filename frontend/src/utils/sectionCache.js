@@ -1,6 +1,7 @@
 const cache = {
   dashboardStats: null,
   providerUsage: null,
+  systemHealth: null,
   history: null,
   reports: null,
   quickScanMode: null,

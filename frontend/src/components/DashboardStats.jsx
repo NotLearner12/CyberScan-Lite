@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatVerdict } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
 import ProviderUsageCard from './ProviderUsageCard.jsx';
+import SystemHealthCard from './SystemHealthCard.jsx';
 
 const emptyStats = {
   total_scans: 0,
@@ -135,6 +136,8 @@ function DashboardStats({ refreshKey, onRefresh }) {
 
   return (
     <div className="dashboard-overview-grid">
+      <SystemHealthCard refreshKey={refreshKey} />
+
       <section className="dashboard-card scan-distribution-card">
       <div className="scan-distribution-heading">
         <div>

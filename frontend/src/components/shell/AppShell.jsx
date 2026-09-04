@@ -1,6 +1,6 @@
 import Sidebar from './Sidebar.jsx';
 
-function AppShell({ activeModule, onNavigate, onHome, children }) {
+function AppShell({ activeModule, onNavigate, children }) {
   const shellContext = activeModule
     ? `module-${activeModule}`
     : 'dashboard-home';
@@ -10,7 +10,6 @@ function AppShell({ activeModule, onNavigate, onHome, children }) {
       <Sidebar
         activeModule={activeModule}
         onNavigate={onNavigate}
-        onHome={onHome}
       />
 
       <div className="app-main">

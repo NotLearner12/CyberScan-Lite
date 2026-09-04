@@ -1,11 +1,6 @@
-function Header({ onHome }) {
+function Header() {
   return (
-    <button
-      className="site-header compact-site-header brand-button"
-      type="button"
-      onClick={onHome}
-      aria-label="Return to CyberScan Lite dashboard"
-    >
+    <header className="site-header compact-site-header brand-header">
       <span className="brand-mark" aria-hidden="true">
         CS
       </span>
@@ -14,7 +9,7 @@ function Header({ onHome }) {
         <strong>CyberScan Lite</strong>
         <span className="tagline">Analyze files before opening them.</span>
       </span>
-    </button>
+    </header>
   );
 }
 

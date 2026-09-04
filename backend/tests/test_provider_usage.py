@@ -136,6 +136,9 @@ def test_cache_events_do_not_increase_api_calls(tmp_path, monkeypatch):
     assert virustotal["api_calls_today"] == 0
     assert virustotal["cache_hits_today"] == 1
     assert virustotal["requests_today"] == 1
+    assert virustotal["status"] == "ready"
+    assert virustotal["last_success_at"] is None
+    assert virustotal["last_error_at"] is None
 
 
 def test_provider_usage_summary_contains_all_providers_and_safe_quota_fields(
@@ -186,13 +189,32 @@ def test_provider_usage_summary_contains_all_providers_and_safe_quota_fields(
         if provider["provider"] == "VirusTotal"
     )
     assert circl["status_label"] == "Ready"
+    assert circl["provider_key"] == "circl"
     assert circl["configured_label"] == "Public lookup"
     assert circl["description"] == "Known-file and malicious-context lookup"
-    assert circl["remaining_label"] == "Not tracked"
+    assert circl["remaining_label"] == "Not exposed"
     assert virustotal["status_label"] == "Not Configured"
     assert virustotal["configured_label"] == "No"
     assert virustotal["description"] == "Multi-engine reputation evidence"
     assert virustotal["remaining_label"] == "Not exposed"
+    assert summary["generated_at"] == "2026-08-20T12:00:00+00:00"
+    assert summary["summary"] == {
+        "total_providers": 4,
+        "configured_providers": 1,
+        "operational_providers": 1,
+        "attention_required": 3,
+        "api_calls_today": 0,
+        "cache_hits_today": 0,
+        "status_counts": {
+            "ready": 1,
+            "healthy": 0,
+            "attention": 0,
+            "rate_limited": 0,
+            "auth_error": 0,
+            "not_configured": 3,
+            "unknown": 0,
+        },
+    }
 
 
 def test_provider_usage_keeps_today_counters_and_all_time_activity_separate(
@@ -254,8 +276,11 @@ def test_provider_usage_keeps_today_counters_and_all_time_activity_separate(
     assert virustotal["last_status"] == "error"
     assert virustotal["last_source"] == "cache"
     assert virustotal["last_success_at"] == "2026-08-19T23:59:00+00:00"
-    assert virustotal["last_error_at"] == "2026-08-20T10:00:00+00:00"
-    assert virustotal["status"] == "attention"
+    assert virustotal["last_error_at"] is None
+    assert virustotal["last_api_at"] == "2026-08-19T23:59:00+00:00"
+    assert virustotal["last_api_status"] == "found"
+    assert virustotal["status"] == "ready"
+    assert virustotal["errors_today"] == 0
 
 
 def test_provider_usage_maps_auth_and_rate_limit_statuses(tmp_path, monkeypatch):

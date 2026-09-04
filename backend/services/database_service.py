@@ -33,6 +33,20 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         connection.close()
 
 
+def check_database_health() -> bool:
+    """Verify that SQLite can execute a lightweight read query."""
+
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT 1 AS healthy"
+        ).fetchone()
+
+    return bool(
+        row
+        and row["healthy"] == 1
+    )
+
+
 def get_current_utc_time() -> str:
     return datetime.now(
         timezone.utc,

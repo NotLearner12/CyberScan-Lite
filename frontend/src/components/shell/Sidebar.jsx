@@ -1,7 +1,7 @@
 import Header from '../Header.jsx';
 import { SIDEBAR_NAVIGATION } from './sidebarNavigation.js';
 
-function Sidebar({ activeModule, onNavigate, onHome }) {
+function Sidebar({ activeModule, onNavigate }) {
   const mainNavigation = SIDEBAR_NAVIGATION.slice(0, 4);
   const secondaryNavigation = SIDEBAR_NAVIGATION.slice(4);
   const selectedNavigationId = activeModule || 'dashboard';
@@ -16,16 +16,13 @@ function Sidebar({ activeModule, onNavigate, onHome }) {
       onClick={() => onNavigate(item.id)}
       aria-current={selectedNavigationId === item.id ? 'page' : undefined}
     >
-      <span className="sidebar-nav-icon" aria-hidden="true">
-        {item.icon}
-      </span>
       <span>{item.label}</span>
     </button>
   );
 
   return (
     <aside className="app-sidebar">
-      <Header onHome={onHome} />
+      <Header />
 
       <nav className="sidebar-nav" aria-label="Primary navigation">
         <div className="sidebar-nav-group">
@@ -34,7 +31,7 @@ function Sidebar({ activeModule, onNavigate, onHome }) {
         </div>
 
         <div className="sidebar-nav-group sidebar-nav-bottom">
-          <p className="sidebar-nav-label">Information</p>
+          <span className="sidebar-nav-divider" aria-hidden="true" />
           {secondaryNavigation.map(renderNavigationButton)}
         </div>
       </nav>

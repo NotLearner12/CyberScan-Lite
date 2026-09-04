@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/sha256Validation.test.js tests/quickScanLock.test.js tests/scanTerminology.test.js"
+    "test": "node --test tests/sha256Validation.test.js tests/quickScanLock.test.js tests/scanTerminology.test.js tests/systemHealth.test.js"
   },
   "dependencies": {
     "react": "^19.2.7",

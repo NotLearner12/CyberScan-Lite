@@ -20,7 +20,7 @@ PROVIDER_STATUS_LABELS = {
     "healthy": "Healthy",
     "attention": "Attention",
     "rate_limited": "Rate Limited",
-    "auth_error": "Auth Error",
+    "auth_error": "Authentication Error",
     "not_configured": "Not Configured",
     "unknown": "Unknown",
 }
@@ -44,14 +44,14 @@ PROVIDER_DEFINITIONS: tuple[ProviderDefinition, ...] = (
     {
         "key": "malwarebazaar",
         "name": "MalwareBazaar",
-        "description": "Known-malware repository match",
+        "description": "Known-malware repository lookup",
         "configured": lambda: bool(malwarebazaar_service.MB_API_KEY),
         "quota_source": "not_exposed",
     },
     {
         "key": "hybrid_analysis",
         "name": "Hybrid Analysis",
-        "description": "Prior sandbox/report intelligence",
+        "description": "Prior sandbox/report intelligence via hash lookup",
         "configured": _configured_hybrid_analysis,
         "quota_source": "not_exposed",
     },
@@ -62,7 +62,7 @@ PROVIDER_DEFINITIONS: tuple[ProviderDefinition, ...] = (
         "configured": lambda: bool(
             circl_hashlookup_service.CIRCL_HASHLOOKUP_BASE_URL
         ),
-        "quota_source": "not_tracked",
+        "quota_source": "not_exposed",
     },
 )
 
@@ -352,12 +352,51 @@ def _quota_fields(
     }
 
 
+def _provider_health_summary(
+    providers: list[dict[str, Any]],
+) -> dict[str, Any]:
+    status_counts = {
+        status: sum(
+            provider.get("status") == status
+            for provider in providers
+        )
+        for status in PROVIDER_STATUS_LABELS
+    }
+    operational_providers = sum(
+        provider.get("status") in {"ready", "healthy"}
+        for provider in providers
+    )
+
+    return {
+        "total_providers": len(providers),
+        "configured_providers": sum(
+            provider.get("configured") is True
+            for provider in providers
+        ),
+        "operational_providers": operational_providers,
+        "attention_required": len(providers) - operational_providers,
+        "api_calls_today": sum(
+            int(provider.get("api_calls_today") or 0)
+            for provider in providers
+        ),
+        "cache_hits_today": sum(
+            int(provider.get("cache_hits_today") or 0)
+            for provider in providers
+        ),
+        "status_counts": status_counts,
+    }
+
+
 def get_provider_usage_summary(
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """Return sanitized provider activity and readiness for the current UTC day."""
 
-    start, end = _utc_day_window(now=now)
+    current = now or _utc_now()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    current = current.astimezone(timezone.utc)
+    start, end = _utc_day_window(now=current)
     start_iso = _isoformat(start)
     end_iso = _isoformat(end)
     events_today = get_provider_usage_events(start=start_iso, end=end_iso)
@@ -376,24 +415,31 @@ def get_provider_usage_summary(
             for event in events_all_time
             if event.get("provider_name") == provider_name
         ]
-        latest_today = _latest_event(provider_events_today)
-        latest_all_time = _latest_event(provider_events_all_time)
-        api_calls = sum(
-            1
+        provider_api_events_today = [
+            event
             for event in provider_events_today
             if event.get("source") == "api"
-        )
+        ]
+        provider_api_events_all_time = [
+            event
+            for event in provider_events_all_time
+            if event.get("source") == "api"
+        ]
+        latest_all_time = _latest_event(provider_events_all_time)
+        latest_api_today = _latest_event(provider_api_events_today)
+        latest_api_all_time = _latest_event(provider_api_events_all_time)
+        api_calls = len(provider_api_events_today)
         cache_hits = sum(
             1
             for event in provider_events_today
             if event.get("source") == "cache"
         )
         latest_success = _latest_matching_event(
-            provider_events_all_time,
+            provider_api_events_all_time,
             SUCCESS_STATUSES,
         )
         latest_error = _latest_matching_event(
-            provider_events_all_time,
+            provider_api_events_all_time,
             ERROR_STATUSES,
         )
         configured = is_provider_configured(definition["key"])
@@ -403,17 +449,22 @@ def get_provider_usage_summary(
         )
         status = _status_from_latest(
             configured=configured,
-            latest_today=latest_today,
+            latest_today=latest_api_today,
         )
         provider_message = (
-            "Based on CyberScan provider activity."
-            if provider_events_today
-            else "No provider activity recorded today."
+            "Based on the latest provider API interaction today."
+            if provider_api_events_today
+            else (
+                "Cache activity recorded today; no provider API request was required."
+                if cache_hits
+                else "No provider API activity recorded today."
+            )
         )
 
         providers.append(
             {
                 "provider": provider_name,
+                "provider_key": definition["key"],
                 "display_name": provider_name,
                 "description": definition["description"],
                 "configured": configured,
@@ -443,6 +494,16 @@ def get_provider_usage_summary(
                     if latest_all_time
                     else None
                 ),
+                "last_api_at": (
+                    latest_api_all_time.get("event_time")
+                    if latest_api_all_time
+                    else None
+                ),
+                "last_api_status": (
+                    latest_api_all_time.get("provider_status")
+                    if latest_api_all_time
+                    else None
+                ),
                 "last_success_at": (
                     latest_success.get("event_time")
                     if latest_success
@@ -458,22 +519,22 @@ def get_provider_usage_summary(
                 "requests_today": api_calls + cache_hits,
                 "auth_errors_today": sum(
                     1
-                    for event in provider_events_today
+                    for event in provider_api_events_today
                     if event.get("provider_status") == "auth_error"
                 ),
                 "rate_limited_today": sum(
                     1
-                    for event in provider_events_today
+                    for event in provider_api_events_today
                     if event.get("provider_status") == "rate_limited"
                 ),
                 "timeouts_today": sum(
                     1
-                    for event in provider_events_today
+                    for event in provider_api_events_today
                     if event.get("provider_status") == "timeout"
                 ),
                 "errors_today": sum(
                     1
-                    for event in provider_events_today
+                    for event in provider_api_events_today
                     if event.get("provider_status")
                     in {"unavailable", "error"}
                 ),
@@ -487,11 +548,12 @@ def get_provider_usage_summary(
         )
 
     return {
-        "generated_at": get_current_utc_time(),
+        "generated_at": _isoformat(current),
         "window": {
             "label": "today",
             "start": start_iso,
             "end": end_iso,
         },
+        "summary": _provider_health_summary(providers),
         "providers": providers,
     }

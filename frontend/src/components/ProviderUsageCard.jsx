@@ -1,23 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  formatProviderUsageRemaining,
-  formatProviderUsageStatus,
+  formatProviderHealthSummary,
+  getProviderUsageMetrics,
+  getProviderUsagePresentation,
   getProviderUsageTone,
 } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
 
 const emptyUsage = {
+  summary: null,
   providers: [],
 };
 
+const unavailableProviders = [
+  'VirusTotal',
+  'MalwareBazaar',
+  'Hybrid Analysis',
+  'CIRCL Hashlookup',
+].map((provider) => ({
+  provider,
+  display_name: provider,
+  configured: null,
+  configured_label: 'Not available',
+  status: 'unknown',
+  last_seen_at: null,
+  last_success_at: null,
+  last_error_at: null,
+  api_calls_today: null,
+  cache_hits_today: null,
+}));
+
 function normalizeProvider(provider = {}) {
+  const configured = typeof provider.configured === 'boolean'
+    ? provider.configured
+    : null;
+  const normalizeCount = (value) => (
+    value === null || value === undefined ? null : Number(value)
+  );
+
   return {
     provider: provider.provider || 'Provider',
+    provider_key: provider.provider_key || null,
     display_name: provider.display_name || provider.provider || 'Provider',
     description: provider.description || 'Provider reputation context',
-    configured: Boolean(provider.configured),
+    configured,
     configured_label: provider.configured_label || (
-      provider.configured ? 'Yes' : 'No'
+      configured === null ? 'Not available' : configured ? 'Yes' : 'No'
     ),
     status: provider.status || 'unknown',
     status_label: provider.status_label || null,
@@ -27,9 +55,11 @@ function normalizeProvider(provider = {}) {
     last_source: provider.last_source || null,
     last_success_at: provider.last_success_at || null,
     last_error_at: provider.last_error_at || null,
-    api_calls_today: Number(provider.api_calls_today || 0),
-    cache_hits_today: Number(provider.cache_hits_today || 0),
-    requests_today: Number(provider.requests_today || 0),
+    last_api_at: provider.last_api_at || null,
+    last_api_status: provider.last_api_status || null,
+    api_calls_today: normalizeCount(provider.api_calls_today),
+    cache_hits_today: normalizeCount(provider.cache_hits_today),
+    requests_today: normalizeCount(provider.requests_today),
     remaining_quota: provider.remaining_quota ?? null,
     quota_source: provider.quota_source || 'not_exposed',
     remaining_label: provider.remaining_label || null,
@@ -53,33 +83,6 @@ function formatActivityTimestamp(value) {
     hour: 'numeric',
     minute: '2-digit',
   });
-}
-
-function getActivitySummary(provider) {
-  const configuredLine = `Configured: ${provider.configured_label}`;
-
-  if (!provider.configured) {
-    return {
-      configuredLine,
-      statusLine: null,
-      activityLine: 'Last activity: Not available',
-    };
-  }
-
-  const statusLine = provider.last_status
-    ? `Last status: ${provider.last_status}${
-        provider.last_assessment ? ` / ${provider.last_assessment}` : ''
-      }`
-    : null;
-  const activityTime = formatActivityTimestamp(provider.last_seen_at);
-
-  return {
-    configuredLine,
-    statusLine,
-    activityLine: activityTime
-      ? `Last activity: ${activityTime}`
-      : 'Last activity: Never',
-  };
 }
 
 function ProviderUsageCard({ refreshKey }) {
@@ -115,6 +118,7 @@ function ProviderUsageCard({ refreshKey }) {
         const nextUsage = {
           generated_at: data.generated_at || null,
           window: data.window || null,
+          summary: data.summary || null,
           providers: Array.isArray(data.providers)
             ? data.providers.map(normalizeProvider)
             : [],
@@ -123,7 +127,9 @@ function ProviderUsageCard({ refreshKey }) {
         setSectionCache('providerUsage', nextUsage);
       } catch (loadError) {
         console.error('Provider usage error:', loadError);
-        setError('Provider usage unavailable.');
+        setUsage({ summary: null, providers: unavailableProviders });
+        setSectionCache('providerUsage', null);
+        setError('Provider health endpoint unavailable. Live states cannot be verified.');
       } finally {
         setLoading(false);
       }
@@ -132,82 +138,95 @@ function ProviderUsageCard({ refreshKey }) {
     loadProviderUsage();
   }, [refreshKey]);
 
+  const matrixStatus = loading
+    ? 'Updating...'
+    : error
+      ? 'Unavailable'
+      : formatProviderHealthSummary(
+          usage.summary,
+          usage.providers.length
+        );
+
   return (
-    <section className="dashboard-card provider-usage-card">
-      <div className="provider-usage-heading">
+    <section className="dashboard-card provider-health-card">
+      <div className="provider-health-heading">
         <div>
-          <p className="section-kicker">Provider Activity</p>
-          <h2>Provider Usage</h2>
-          <p>Based on latest CyberScan provider activity.</p>
+          <p className="section-kicker">Provider Operations</p>
+          <h2>Provider Health</h2>
+          <p>Connectivity, configuration, and recent provider activity.</p>
         </div>
 
-        {loading && (
-          <span className="dashboard-status" role="status">
-            Updating...
-          </span>
-        )}
+        <span className="provider-health-overview" role="status">
+          {matrixStatus}
+        </span>
       </div>
 
-      <p className="provider-usage-helper">
-        Usage window: Today · API calls exclude cache hits
+      <p className="provider-health-helper">
+        Health describes provider operation, not file safety. Usage window:
+        Today · API calls exclude cache hits.
       </p>
 
-      {error && <p className="provider-usage-error">{error}</p>}
+      {error && <p className="provider-health-error">{error}</p>}
 
       {!error && !loading && usage.providers.length === 0 && (
-        <p className="provider-usage-empty">No provider activity recorded yet.</p>
+        <p className="provider-health-empty">No provider health data is available.</p>
       )}
 
-      <div className="provider-usage-list">
+      <div className="provider-health-matrix" role="table" aria-label="Provider health matrix">
+        <div className="provider-health-matrix-header" role="row">
+          <span role="columnheader">Provider</span>
+          <span role="columnheader">Health</span>
+          <span role="columnheader">Today</span>
+          <span role="columnheader">Recent events</span>
+        </div>
+
         {usage.providers.map((provider) => {
           const tone = getProviderUsageTone(provider.status);
-          const activitySummary = getActivitySummary(provider);
+          const presentation = getProviderUsagePresentation(provider.provider);
+          const metrics = getProviderUsageMetrics(provider);
+          const lastActivity = formatActivityTimestamp(provider.last_seen_at);
+          const lastSuccess = formatActivityTimestamp(provider.last_success_at);
+          const lastError = formatActivityTimestamp(provider.last_error_at);
+          const configuration = provider.configured === null
+            ? 'Configuration unavailable'
+            : provider.configured
+              ? presentation.providerType || 'Configured'
+              : 'Not configured';
 
           return (
-            <article className="provider-usage-row" key={provider.provider}>
-              <div className="provider-usage-row-heading">
+            <div className="provider-health-row" key={provider.provider} role="row">
+              <div className="provider-health-identity" role="cell">
                 <h3>{provider.display_name}</h3>
+                <p>{presentation.description}</p>
+                <span>{configuration}</span>
+              </div>
+
+              <div className="provider-health-state" role="cell" data-label="Health">
                 <span className={`provider-usage-badge ${tone}`}>
-                  {provider.status_label || formatProviderUsageStatus(provider.status)}
+                  {metrics.lastStatus}
                 </span>
+                <small>
+                  Last activity: {error ? 'Not available' : lastActivity || 'No activity yet'}
+                </small>
               </div>
 
-              <p className="provider-usage-description">
-                {provider.description}
-              </p>
-
-              <div className="provider-usage-metrics">
-                <span>
-                  <strong>{provider.api_calls_today}</strong>
-                  <small>API calls today</small>
-                </span>
-                <span>
-                  <strong>{provider.cache_hits_today}</strong>
-                  <small>Cache hits</small>
-                </span>
-                <span>
-                  <strong>
-                    {formatProviderUsageRemaining(
-                      provider.remaining_quota,
-                      provider.quota_source
-                    )}
-                  </strong>
-                  <small>Remaining</small>
-                </span>
+              <div className="provider-health-activity" role="cell" data-label="Today">
+                <strong>{metrics.apiCallsToday} API</strong>
+                <span>{metrics.cacheHitsToday} cache</span>
+                <small>Quota: {presentation.quotaLabel}</small>
               </div>
 
-              <p className="provider-usage-configured">
-                {activitySummary.configuredLine}
-              </p>
-              {activitySummary.statusLine && (
-                <p className="provider-usage-last">
-                  {activitySummary.statusLine}
-                </p>
-              )}
-              <p className="provider-usage-last">
-                {activitySummary.activityLine}
-              </p>
-            </article>
+              <div className="provider-health-events" role="cell" data-label="Recent events">
+                <span>
+                  <small>Last success</small>
+                  {error ? 'Not available' : lastSuccess || 'No success recorded'}
+                </span>
+                <span>
+                  <small>Last error</small>
+                  {error ? 'Not available' : lastError || 'No error recorded'}
+                </span>
+              </div>
+            </div>
           );
         })}
       </div>
