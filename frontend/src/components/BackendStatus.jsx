@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from '../utils/api';
 
 function BackendStatus() {
   const [status, setStatus] = useState('checking');
@@ -6,9 +7,7 @@ function BackendStatus() {
   useEffect(() => {
     const checkBackend = async () => {
       try {
-        const response = await fetch(
-          'http://127.0.0.1:8000/health'
-        );
+        const response = await apiFetch('/health');
 
         if (!response.ok) {
           throw new Error('Backend response was unsuccessful');

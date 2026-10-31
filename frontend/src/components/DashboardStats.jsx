@@ -3,6 +3,9 @@ import { formatVerdict } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
 import ProviderUsageCard from './ProviderUsageCard.jsx';
 import SystemHealthCard from './SystemHealthCard.jsx';
+import { useAuth } from '../auth/useAuth';
+import { AuthPrompt } from '../auth/AuthPrompt';
+import { apiFetch } from '../utils/api';
 
 const emptyStats = {
   total_scans: 0,
@@ -44,6 +47,7 @@ function getDonutBackground(stats, completedTotal) {
 }
 
 function DashboardStats({ refreshKey, onRefresh }) {
+  const { user } = useAuth();
   const cachedStats = getSectionCache('dashboardStats');
   const [stats, setStats] = useState(cachedStats || emptyStats);
   const [loading, setLoading] = useState(!cachedStats);
@@ -53,6 +57,9 @@ function DashboardStats({ refreshKey, onRefresh }) {
   const initialRefreshKey = useRef(refreshKey);
 
   useEffect(() => {
+    if (!user) {
+      return undefined;
+    }
     const forceRefresh = initialRefreshKey.current !== refreshKey;
     initialRefreshKey.current = refreshKey;
     const cached = getSectionCache('dashboardStats');
@@ -68,7 +75,7 @@ function DashboardStats({ refreshKey, onRefresh }) {
       setError('');
 
       try {
-        const response = await fetch('http://127.0.0.1:8000/stats');
+        const response = await apiFetch('/stats');
         const data = await response.json();
 
         if (!response.ok) {
@@ -101,7 +108,7 @@ function DashboardStats({ refreshKey, onRefresh }) {
     };
 
     loadStats();
-  }, [refreshKey]);
+  }, [refreshKey, user]);
 
   const completedTotal = verdicts.reduce(
     (total, verdict) => total + stats[verdict.key],
@@ -138,7 +145,7 @@ function DashboardStats({ refreshKey, onRefresh }) {
     <div className="dashboard-overview-grid">
       <SystemHealthCard refreshKey={refreshKey} />
 
-      <section className="dashboard-card scan-distribution-card">
+      {!user ? <AuthPrompt title="Sign in to see your scan distribution" /> : <section className="dashboard-card scan-distribution-card">
       <div className="scan-distribution-heading">
         <div>
           <p className="section-kicker">Dashboard</p>
@@ -265,9 +272,9 @@ function DashboardStats({ refreshKey, onRefresh }) {
           </section>
         </div>
       )}
-      </section>
+      </section>}
 
-      <ProviderUsageCard refreshKey={refreshKey} />
+      {user && <ProviderUsageCard refreshKey={refreshKey} />}
     </div>
   );
 }

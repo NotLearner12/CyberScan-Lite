@@ -8,12 +8,15 @@ import DownloadsTable from './components/DownloadsTable.jsx';
 import HistoryTable from './components/HistoryTable.jsx';
 import { SIDEBAR_NAVIGATION } from './components/shell/sidebarNavigation.js';
 import UploadBox from './components/UploadBox.jsx';
+import { AuthPrompt } from './auth/AuthPrompt.jsx';
+import { useAuth } from './auth/useAuth.js';
 import {
   clearSectionCache,
   isQuickScanLocked,
 } from './utils/sectionCache';
 
 function App() {
+  const { user } = useAuth();
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [downloadsRefreshKey, setDownloadsRefreshKey] = useState(0);
@@ -82,7 +85,7 @@ function App() {
             </button>
           </div>
 
-          <UploadBox key={quickScanResetKey} />
+          {user ? <UploadBox key={quickScanResetKey} /> : <AuthPrompt />}
         </section>
       );
     }
@@ -232,10 +235,12 @@ function App() {
             <span className="module-status active">Active</span>
           </div>
 
-          <HistoryTable
-            refreshKey={historyRefreshKey}
-            onRefresh={refreshHistory}
-          />
+          {user ? (
+            <HistoryTable
+              refreshKey={historyRefreshKey}
+              onRefresh={refreshHistory}
+            />
+          ) : <AuthPrompt title="Sign in to view your scan history" />}
         </section>
       );
     }
@@ -297,10 +302,12 @@ function App() {
             <span className="downloads-status">Report library</span>
           </div>
 
-          <DownloadsTable
-            refreshKey={downloadsRefreshKey}
-            onRefresh={refreshDownloads}
-          />
+          {user ? (
+            <DownloadsTable
+              refreshKey={downloadsRefreshKey}
+              onRefresh={refreshDownloads}
+            />
+          ) : <AuthPrompt title="Sign in to download your reports" />}
         </section>
       );
     }
@@ -431,9 +438,11 @@ function App() {
             <p>
               CyberScan Lite includes scan history, downloadable reports,
               provider usage tracking, and a dashboard for reviewing scan
-              activity. Public deployment, login/authentication, per-user
-              quotas, admin activity tracking, and a deeper threat
-              intelligence module are planned future improvements.
+              activity. The backend now supports social sign-in and keeps each
+              account's scans, history, and reports separate. Sign-in requires
+              provider and hosting configuration before the hosted backend can
+              be opened to users. Per-user quotas, admin activity tracking,
+              and deeper threat intelligence remain future improvements.
             </p>
           </section>
         </section>

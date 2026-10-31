@@ -139,16 +139,18 @@ def test_history_endpoint_uses_history_window_and_reports_use_report_window():
             return_value=[{"id": 2, "scanned_at": "report"}],
         ) as report_query,
     ):
-        history_response = main.scan_history()
-        report_response = main.report_library()
+        history_response = main.scan_history(user={"id": 7})
+        report_response = main.report_library(user={"id": 7})
 
     assert history_response["scans"] == [{"id": 1, "scanned_at": "history"}]
     assert report_response["scans"] == [{"id": 2, "scanned_at": "report"}]
     history_query.assert_called_once_with(
         retention_days=main.settings.history_retention_days,
+        user_id=7,
     )
     report_query.assert_called_once_with(
         retention_days=main.settings.report_retention_days,
+        user_id=7,
     )
 
 
@@ -166,7 +168,7 @@ def test_expired_report_request_returns_gone_without_generating_pdf():
         patch.object(main, "create_scan_report") as create_report,
     ):
         with pytest.raises(HTTPException) as error:
-            main.download_scan_report(scan_id=9)
+            main.download_scan_report(scan_id=9, user={"id": 7})
 
     assert error.value.status_code == 410
     create_report.assert_not_called()
@@ -191,7 +193,7 @@ def test_report_within_sixty_days_is_generated_and_served(tmp_path):
             return_value=report_path,
         ) as create_report,
     ):
-        response = main.download_scan_report(scan_id=10)
+        response = main.download_scan_report(scan_id=10, user={"id": 7})
 
     assert Path(response.path) == report_path
     create_report.assert_called_once()

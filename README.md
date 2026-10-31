@@ -1,14 +1,14 @@
 # CyberScan Lite
 
-Analyze files before opening them using local static checks, hash reputation providers, explainable verdicts, history, reports, and a dashboard.
+**Analyze a file before opening it.**
+
+CyberScan Lite is a file-safety analysis application that combines lightweight local checks with hash-reputation lookups and explains the evidence behind each result.
 
 ## Overview
 
 CyberScan Lite is a hosted-style file-safety analysis web application. It combines first-party backend checks with external reputation providers to produce an explainable verdict and a structured evidence summary.
 
-The current repository is designed for local development and portfolio demonstration. CyberScan Lite does not execute uploaded files, does not detonate samples in a sandbox, and does not guarantee that a file is safe.
-
-Screenshots coming soon.
+The repository is currently suited to local development and portfolio demonstration. Hosted backend, durable storage, and production sign-in still require deployment configuration and verification. CyberScan Lite does not execute uploaded files, detonate samples in a sandbox, or guarantee that a file is safe.
 
 ## Key Features
 
@@ -27,6 +27,8 @@ Screenshots coming soon.
 - Manual dashboard, history, and downloads refresh behavior
 - Centralized user-facing security terminology
 - Backend and frontend automated tests
+- Optional GitHub, Google, and LinkedIn sign-in with private scan ownership
+- Local SQLite/filesystem storage for development, with Postgres and S3-compatible storage for hosted use
 
 ## What CyberScan Lite Is / Is Not
 
@@ -51,8 +53,8 @@ Frontend:  React + Vite
 Backend:   FastAPI + Python
            |       |        |
            v       v        v
-        SQLite   Provider   ReportLab
-        history  hash APIs  PDF reports
+        SQLite or Postgres  Provider APIs  Local files or private S3 storage
+        history and cache   hash lookups   PDF reports
 
 Providers: VirusTotal | MalwareBazaar | Hybrid Analysis | CIRCL Hashlookup
 ```
@@ -86,7 +88,7 @@ Hash-only checks do not run local file analysis because no file content is avail
 - **Frontend:** React 19, Vite, JavaScript, CSS
 - **Backend:** FastAPI, Python, Pydantic, Uvicorn
 - **HTTP integration:** Requests
-- **Database:** SQLite
+- **Database:** SQLite locally; PostgreSQL when `DATABASE_URL` is configured
 - **PDF reports:** ReportLab
 - **Testing:** Pytest and Node's built-in test runner
 - **Code quality:** ESLint and Vite production builds
@@ -139,7 +141,9 @@ Dashboard data loads initially and refreshes only when the user presses Refresh.
 
 ## History and Reports
 
-- SQLite stores file-scan and hash-reputation records.
+- Local development uses SQLite and local report files. Hosted mode can use managed Postgres and a private S3-compatible bucket.
+- Each new scan belongs to the account that created it; history, dashboard counts, and report downloads require that account's session.
+- Pre-login legacy scans have no owner and are not shown to newly signed-in users. They are not automatically assigned by matching email or filename.
 - Scan History shows records within the configured seven-day retention window.
 - The Downloads area lists report-eligible scans within the configured 60-day window.
 - PDF reports are generated through the backend and clearly distinguish file scans from hash-only checks.
@@ -187,17 +191,64 @@ cd frontend
 npm install
 ```
 
+## Learning Materials
+
+The [`learning/`](learning/README.md) directory contains tiered FastAPI and backend practice material kept alongside the project for reconstruction-based learning.
+
+## Hosted Deployment
+
+The intended hosted layout is a Vercel frontend, a Render FastAPI web service, managed PostgreSQL for application records, and a private S3-compatible bucket for generated reports. Deployment is not complete until the backend, storage, OAuth, and browser-session flows have been configured and tested.
+
+For the backend service in this monorepo, use these Render settings:
+
+| Setting | Value |
+| --- | --- |
+| Service type | Web Service |
+| Root Directory | `backend` |
+| Runtime | Python |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `uvicorn main:app --host 0.0.0.0 --port $PORT` |
+
+Create and configure durable storage before relying on hosted history or reports. The backend supports `DATABASE_URL` for PostgreSQL and `REPORT_STORAGE_BACKEND=s3` for private S3-compatible report storage. Do not use local SQLite or local report files as production persistence on an ephemeral service filesystem. Review the hosting and storage plan before creating paid resources.
+
+Set production secrets in the hosting provider's environment settings—not in Git or the frontend. After the Render service has a URL, configure `BACKEND_PUBLIC_URL`, `FRONTEND_ORIGIN`, and the exact `CORS_ORIGINS`; register OAuth callback URLs in the corresponding provider applications using `https://<render-service>/auth/callback/<provider>`. Set secure HTTPS cookie options and verify sign-in on the real domains. Then set `VITE_API_BASE_URL` in Vercel to the Render HTTPS URL and redeploy the frontend.
+
+Before connecting users, verify `/health`, OAuth login and logout, cross-origin session cookies, per-user scan/history/report isolation, hash-only behavior, provider failure statuses, and the 100 MiB upload boundary. A Render Web Service has a public URL, so protected application routes must enforce authentication and ownership even when the frontend is public.
+
 ## Environment Variables
 
-The root `.env.example` documents the supported provider configuration without containing private credentials:
+The root `.env.example` documents provider, sign-in, and durable storage configuration without containing private credentials:
 
 - `VIRUSTOTAL_API_KEY`
 - `MALWAREBAZAAR_AUTH_KEY`
 - `HYBRID_ANALYSIS_API_KEY`
 - `HYBRID_ANALYSIS_BASE_URL`
 - `CIRCL_HASHLOOKUP_BASE_URL`
+- `DATABASE_URL`
+- `REPORT_STORAGE_BACKEND`
+- `REPORTS_S3_BUCKET`, `REPORTS_S3_REGION`, and optional S3 endpoint/credentials/prefix
 
 CIRCL Hashlookup is a public lookup service and does not require an API key. Missing keyed-provider credentials are reported as disabled or not configured rather than causing the application to expose or invent configuration values.
+
+For local sign-in, set a long, random `AUTH_SESSION_SECRET` and configure at least one provider's client ID and secret in the backend environment. Register the corresponding OAuth callback URL, for example `http://localhost:8000/auth/callback/github` (or `/google` or `/linkedin`). Set `FRONTEND_ORIGIN`, `BACKEND_PUBLIC_URL`, and `CORS_ORIGINS` to the actual origins. No provider credentials belong in the Vite frontend or Git.
+
+The frontend reads `VITE_API_BASE_URL` at build time. In local development it defaults to `http://localhost:8000`; a hosted frontend needs the deployed backend URL.
+
+The authentication routes and ownership checks are part of the codebase, but production sign-in is not ready until OAuth applications, HTTPS cookie settings, CORS, and per-user access have been tested on the deployed domains. A public frontend must not be connected to scan, history, or report endpoints until those checks pass.
+
+For production, HTTPS and `AUTH_COOKIE_SECURE=true` are required. A Vercel frontend and an API on an unrelated domain may have cross-site cookie restrictions; use same-site custom domains (for example, app and API subdomains of one domain) before relying on browser sessions. `AUTH_COOKIE_SAMESITE=none` requires Secure cookies and is not a substitute for testing third-party-cookie behavior. A Vercel Function alone is not a suitable drop-in host for the current 100 MiB scan flow.
+
+For durable hosted data, set `DATABASE_URL` to managed Postgres and `REPORT_STORAGE_BACKEND=s3` with a private S3-compatible bucket. For AWS S3, set its region and credentials (or use the host's role credentials) and leave the endpoint URL empty; for an S3-compatible service, set its endpoint URL and access credentials. Keep the bucket private: report downloads stream through FastAPI only after the scan owner is checked. The backend creates its tables at startup.
+
+To migrate an existing local database, stop the backend, back up the SQLite file, set the destination `DATABASE_URL` in the backend runtime environment, then run from `backend/`:
+
+```powershell
+python scripts/migrate_sqlite_to_postgres.py --source ..\database\cyberscan.db
+```
+
+The migration command refuses a non-empty Postgres destination and copies records, cache, account identities, and sessions while preserving IDs. Existing PDFs are generated from scan records; after object storage is enabled, the next report download stores the generated PDF in the private bucket.
+
+Report listings stop showing records after the configured 60-day window, but the application does not delete old S3 objects. Configure a bucket lifecycle rule if stored PDFs must be removed automatically after that window.
 
 ## Running the App
 
@@ -256,24 +307,24 @@ npm run build
 - Provider outages, authentication problems, and rate limits can reduce available evidence.
 - Hash-only mode cannot inspect file contents or perform local static analysis.
 - Local static analysis is intentionally lightweight and heuristic.
-- SQLite and locally generated reports are appropriate for local/demo use, not full production scaling.
-- The current application has no authentication or user-scoped data isolation.
-- The frontend currently targets the local backend address and requires deployment configuration for hosted use.
+- Local SQLite and report files are intended for development; hosted durability depends on configuring managed Postgres and a private object store.
+- Social sign-in and user-scoped scan storage are implemented locally, but the live backend is not enabled until provider credentials, a persistent host, and browser-cookie configuration are verified.
+- Provider-usage summaries are shared operational aggregates; they are not a per-user billing or admin activity audit.
+- Different social providers are not automatically linked by matching email addresses. Each provider identity starts a separate account unless explicit account linking is added later.
 
 ## Future Improvements
 
 Potential future work—not current functionality—includes:
 
-- Authentication, user quotas, and user-scoped history/downloads
+- Per-user quotas, admin activity tracking, and explicit account linking
 - Cloud deployment and production environment configuration
 - Admin-grade provider usage and quota controls
 - Deeper investigation-oriented threat-intelligence views
-- Production-grade database and object storage
 - CI/CD automation
 - Docker-based development and deployment
 
 ## Project Status
 
-CyberScan Lite is a functional V1 portfolio checkpoint with Quick Scan file and SHA-256 modes, four hash-reputation providers, explainable local analysis and verdicts, history, PDF reports, dashboard statistics, provider-usage tracking, and automated tests.
+CyberScan Lite is a functional V1 portfolio checkpoint with Quick Scan file and SHA-256 modes, four hash-reputation providers, explainable local analysis and verdicts, account-scoped history and reports, dashboard statistics, provider-usage tracking, and automated tests. Hosted Postgres and object storage are supported by configuration but are not provisioned by this repository.
 
 It remains a local/demo-oriented application and should be treated as a safety-analysis aid rather than a production security control.

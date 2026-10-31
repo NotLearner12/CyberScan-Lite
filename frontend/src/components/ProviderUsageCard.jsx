@@ -6,6 +6,7 @@ import {
   getProviderUsageTone,
 } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
+import { apiFetch } from '../utils/api';
 
 const emptyUsage = {
   summary: null,
@@ -108,7 +109,7 @@ function ProviderUsageCard({ refreshKey }) {
       setError('');
 
       try {
-        const response = await fetch('http://127.0.0.1:8000/provider-usage');
+        const response = await apiFetch('/provider-usage');
         const data = await response.json();
 
         if (!response.ok) {

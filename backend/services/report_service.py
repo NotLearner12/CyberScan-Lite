@@ -1,4 +1,6 @@
+from dataclasses import dataclass
 import json
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -14,7 +16,6 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
-
 from core.config import settings
 from core.terminology import (
     format_final_verdict,
@@ -25,6 +26,79 @@ from core.terminology import (
 
 
 REPORTS_DIRECTORY = settings.reports_directory
+REPORT_STORAGE_BACKEND = settings.report_storage_backend
+
+
+@dataclass(frozen=True)
+class StoredReport:
+    """A private report stored outside the backend's local filesystem."""
+
+    key: str
+
+
+class ReportStorageError(RuntimeError):
+    """Raised when durable report storage is unavailable or misconfigured."""
+
+
+if REPORT_STORAGE_BACKEND not in {"local", "s3"}:
+    raise ValueError("REPORT_STORAGE_BACKEND must be 'local' or 's3'.")
+if REPORT_STORAGE_BACKEND == "s3" and not settings.reports_s3_bucket:
+    raise ValueError("REPORTS_S3_BUCKET is required when S3 report storage is enabled.")
+
+
+@lru_cache(maxsize=1)
+def _object_storage_client():
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        endpoint_url=settings.reports_s3_endpoint_url,
+        region_name=settings.reports_s3_region,
+        aws_access_key_id=settings.reports_s3_access_key_id,
+        aws_secret_access_key=settings.reports_s3_secret_access_key,
+        config=Config(
+            connect_timeout=5,
+            read_timeout=30,
+            retries={"max_attempts": 2, "mode": "standard"},
+        ),
+    )
+
+
+def _report_object_key(scan: dict[str, Any]) -> str:
+    user_id = scan.get("user_id")
+    if user_id is None:
+        raise ReportStorageError("A report must have an account owner before storage.")
+
+    prefix = settings.reports_s3_prefix.strip("/")
+    if any(part in {".", ".."} for part in prefix.split("/")):
+        raise ReportStorageError("REPORTS_S3_PREFIX contains an invalid path segment.")
+    report_name = f"cyberscan-report-{int(scan['id'])}.pdf"
+    owner_path = f"{int(user_id)}/{report_name}"
+    return f"{prefix}/{owner_path}" if prefix else owner_path
+
+
+def open_stored_report(key: str):
+    try:
+        response = _object_storage_client().get_object(
+            Bucket=settings.reports_s3_bucket,
+            Key=key,
+        )
+        return response["Body"]
+    except Exception as error:
+        raise ReportStorageError("The stored report is currently unavailable.") from error
+
+
+def iter_stored_report(body):
+    """Yield a private object in bounded chunks and always close its stream."""
+    try:
+        while True:
+            chunk = body.read(64 * 1024)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        body.close()
 
 # Presentation aliases retained for local report styling compatibility.  The
 # verdict service continues to store the legacy machine value internally.
@@ -761,7 +835,7 @@ def create_flagged_engines_table(
 
 def create_scan_report(
     scan: dict[str, Any],
-) -> Path:
+) -> Path | StoredReport:
     REPORTS_DIRECTORY.mkdir(
         parents=True,
         exist_ok=True,
@@ -1322,8 +1396,29 @@ def create_scan_report(
         )
     )
 
-    document.build(
-        story
-    )
+    document.build(story)
+
+    if REPORT_STORAGE_BACKEND == "s3":
+        object_key = _report_object_key(scan)
+        try:
+            _object_storage_client().upload_file(
+                str(report_path),
+                settings.reports_s3_bucket,
+                object_key,
+                ExtraArgs={"ContentType": "application/pdf"},
+            )
+        except Exception as error:
+            try:
+                report_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise ReportStorageError(
+                "The report could not be saved to durable storage."
+            ) from error
+        try:
+            report_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return StoredReport(object_key)
 
     return report_path

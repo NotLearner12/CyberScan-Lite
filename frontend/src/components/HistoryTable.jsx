@@ -5,8 +5,8 @@ import {
   getVerdictTone,
 } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
+import { apiFetch } from '../utils/api';
 
-const HISTORY_URL = 'http://127.0.0.1:8000/history';
 
 // Keep the identity column isolated so a future role-aware table can swap
 // SHA-256 for an authenticated "Scanned by" value without changing rows.
@@ -143,7 +143,7 @@ function HistoryTable({ refreshKey, onRefresh }) {
       setError('');
 
       try {
-        const response = await fetch(HISTORY_URL);
+        const response = await apiFetch('/history');
         const data = await response.json();
 
         if (!response.ok) {

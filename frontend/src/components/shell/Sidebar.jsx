@@ -1,5 +1,6 @@
 import Header from '../Header.jsx';
 import { SIDEBAR_NAVIGATION } from './sidebarNavigation.js';
+import { AuthControls } from '../../auth/AuthPrompt.jsx';
 
 function Sidebar({ activeModule, onNavigate }) {
   const mainNavigation = SIDEBAR_NAVIGATION.slice(0, 4);
@@ -35,6 +36,7 @@ function Sidebar({ activeModule, onNavigate }) {
           {secondaryNavigation.map(renderNavigationButton)}
         </div>
       </nav>
+      <AuthControls />
     </aside>
   );
 }

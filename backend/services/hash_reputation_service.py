@@ -158,6 +158,7 @@ def get_hash_reputation(
 
 def get_quick_scan_sha256_reputation(
     hash_value: str,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     """Run the existing hash-only workflow for one manually supplied SHA-256."""
 
@@ -169,11 +170,12 @@ def get_quick_scan_sha256_reputation(
         hash_value=normalized_hash,
     )
 
-    return persist_quick_scan_hash_result(result)
+    return persist_quick_scan_hash_result(result, user_id=user_id)
 
 
 def persist_quick_scan_hash_result(
     result: dict[str, Any],
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     """Persist a completed Quick Scan hash result using the existing scan store."""
 
@@ -220,6 +222,7 @@ def persist_quick_scan_hash_result(
         completed_at=result.get("completed_at"),
         scan_status=result.get("scan_status") or "Completed",
         scan_type="hash_reputation",
+        user_id=user_id,
     )
 
     persisted_result = dict(result)

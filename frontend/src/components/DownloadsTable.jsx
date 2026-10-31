@@ -4,9 +4,8 @@ import {
   getVerdictTone,
 } from '../utils/scanTerminology';
 import { getSectionCache, setSectionCache } from '../utils/sectionCache';
+import { apiFetch, apiUrl } from '../utils/api';
 
-const REPORTS_LIST_URL = 'http://127.0.0.1:8000/reports';
-const REPORT_DOWNLOAD_URL = 'http://127.0.0.1:8000/reports';
 
 function getDisplayVerdict(scan) {
   if (scan.final_verdict && scan.final_verdict !== 'pending') {
@@ -72,7 +71,7 @@ function DownloadsTable({ refreshKey, onRefresh }) {
       setError('');
 
       try {
-        const response = await fetch(REPORTS_LIST_URL);
+        const response = await apiFetch('/reports');
         const data = await response.json();
 
         if (!response.ok) {
@@ -173,7 +172,7 @@ function DownloadsTable({ refreshKey, onRefresh }) {
 
                 <a
                   className="downloads-action"
-                  href={`${REPORT_DOWNLOAD_URL}/${scan.id}`}
+                  href={apiUrl(`/reports/${scan.id}`)}
                   target="_blank"
                   rel="noreferrer"
                 >

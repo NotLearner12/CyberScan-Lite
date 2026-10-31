@@ -1,4 +1,6 @@
-export const HEALTH_ENDPOINT = 'http://127.0.0.1:8000/health';
+import { apiUrl } from './api.js';
+
+export const HEALTH_ENDPOINT = apiUrl('/health');
 
 export function getSystemHealthSnapshot(responseOk, payload = {}) {
   const apiReportedStatus = payload.components?.api?.status;

@@ -21,10 +21,9 @@ import {
   subscribeQuickScanLock,
 } from '../utils/sectionCache';
 import { validateQuickScanSha256 } from '../utils/sha256Validation';
+import { apiFetch, apiUrl } from '../utils/api';
 
 const SHOW_DETECTION_TEST = false;
-const QUICK_SCAN_HASH_REPUTATION_URL =
-  'http://127.0.0.1:8000/quick-scan/hash-reputation';
 
 const ACCEPTED_FILE_TYPES = [
   '.pdf',
@@ -345,7 +344,7 @@ function buildReportUrl(scanId) {
     return null;
   }
 
-  return `http://127.0.0.1:8000/reports/${scanId}`;
+  return apiUrl(`/reports/${scanId}`);
 }
 
 function getBackendError(data, fallbackMessage) {
@@ -579,7 +578,7 @@ function UploadBox() {
     setStatus('Uploading file to CyberScan backend...');
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/scan', {
+      const response = await apiFetch('/scan', {
         method: 'POST',
         body: formData,
       });
@@ -678,7 +677,7 @@ function UploadBox() {
     setHashStatus('Checking hash reputation with available providers...');
 
     try {
-      const response = await fetch(QUICK_SCAN_HASH_REPUTATION_URL, {
+      const response = await apiFetch('/quick-scan/hash-reputation', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -192,6 +192,7 @@ def validate_quick_scan_filename(
 
 async def scan_uploaded_file(
     file: UploadFile,
+    user_id: int | None = None,
 ) -> dict[str, Any]:
     """
     Orchestrate one Quick Scan upload.
@@ -304,6 +305,7 @@ async def scan_uploaded_file(
         started_at=started_at,
         completed_at=completed_at,
         scan_status=scan_status,
+        user_id=user_id,
     )
 
     return {

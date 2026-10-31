@@ -56,10 +56,11 @@ def test_quick_scan_hash_reputation_endpoint_uses_the_sha256_only_service():
     ) as mock_lookup:
         response = main.quick_scan_hash_reputation_lookup(
             request=request,
+            user={"id": 7},
         )
 
     assert response == expected_response
-    mock_lookup.assert_called_once_with(hash_value="A" * 64)
+    mock_lookup.assert_called_once_with(hash_value="A" * 64, user_id=7)
 
 
 def test_quick_scan_hash_reputation_endpoint_returns_bad_request_for_invalid_sha256():
@@ -77,6 +78,7 @@ def test_quick_scan_hash_reputation_endpoint_returns_bad_request_for_invalid_sha
         with pytest.raises(HTTPException) as error:
             main.quick_scan_hash_reputation_lookup(
                 request=request,
+                user={"id": 7},
             )
 
     assert error.value.status_code == 400
