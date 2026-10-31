@@ -168,7 +168,7 @@ Prerequisites:
 Clone the repository and enter the project root:
 
 ```powershell
-git clone https://github.com/anaysharma508-lang/CyberScan-Lite.git
+git clone https://github.com/NotLearner12/CyberScan-Lite.git
 cd CyberScan-Lite
 ```
 

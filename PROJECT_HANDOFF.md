@@ -1,7 +1,7 @@
 # CyberScan Lite — Project Handoff
 
 **Prepared:** 2026-09-04
-**Repository:** `anaysharma508-lang/CyberScan-Lite`
+**Repository:** `NotLearner12/CyberScan-Lite`
 **Current branch at handoff:** `main`
 
 This document is the source-of-truth onboarding guide for the next developer and their AI assistant. It is based on an inspection of the checked-out code, tests, configuration template, and Git history—not on feature names alone.
