@@ -199,6 +199,13 @@ The [`learning/`](learning/README.md) directory contains tiered FastAPI and back
 
 The intended hosted layout is a Vercel frontend, a Render FastAPI web service, managed PostgreSQL for application records, and a private S3-compatible bucket for generated reports. Deployment is not complete until the backend, storage, OAuth, and browser-session flows have been configured and tested.
 
+Current Vercel smoke-test deployment:
+
+- Frontend: <https://cyberscan-lite.vercel.app>
+- FastAPI backend: <https://cyberscan-lite-api.vercel.app>
+
+The Vercel backend currently validates the API entry point, health endpoint, and interactive documentation. It uses ephemeral `/tmp` storage and is not yet suitable for durable scans, reports, OAuth, or 100 MiB file uploads.
+
 For the backend service in this monorepo, use these Render settings:
 
 | Setting | Value |
