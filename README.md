@@ -2,13 +2,13 @@
 
 **Analyze a file before opening it.**
 
-CyberScan Lite is a file-safety analysis application that combines lightweight local checks with hash-reputation lookups and explains the evidence behind each result.
+CyberScan Lite helps users assess unfamiliar files before opening them. It combines lightweight local checks with hash-reputation data and explains the evidence behind each result.
 
 ## Overview
 
-CyberScan Lite is a hosted-style file-safety analysis web application. It combines first-party backend checks with external reputation providers to produce an explainable verdict and a structured evidence summary.
+CyberScan Lite is a web application for file-safety assessment. Its backend combines local checks with reputation data from four external providers, then presents a cautious verdict and the evidence behind it.
 
-The repository is currently suited to local development and portfolio demonstration. Hosted backend, durable storage, and production sign-in still require deployment configuration and verification. CyberScan Lite does not execute uploaded files, detonate samples in a sandbox, or guarantee that a file is safe.
+The repository is ready for local development and portfolio review. Hosted deployment, durable storage, and production sign-in still require configuration and end-to-end verification. CyberScan Lite never executes uploaded files or detonates them in a sandbox, and its results cannot guarantee that a file is safe.
 
 ## Key Features
 
@@ -32,7 +32,7 @@ The repository is currently suited to local development and portfolio demonstrat
 
 ## What CyberScan Lite Is / Is Not
 
-CyberScan Lite is a decision-support tool for examining file identity, lightweight static indicators, and known reputation evidence before opening a file.
+CyberScan Lite brings file fingerprints, lightweight static indicators, and known reputation evidence together to help users make a more informed decision before opening a file.
 
 It is **not**:
 
@@ -42,7 +42,7 @@ It is **not**:
 - A system that executes uploaded content
 - A full forensic or enterprise threat-intelligence platform
 
-A provider result of `not_found`, an unavailable provider, or zero detections must not be interpreted as proof of safety.
+`not_found`, provider outages, and zero detections are inconclusive; none of them proves that a file is safe.
 
 ## Architecture
 
@@ -95,7 +95,7 @@ Hash-only checks do not run local file analysis because no file content is avail
 
 ## Reputation Providers
 
-CyberScan Lite normalizes provider responses into a shared evidence contract. Uploaded files are hashed locally; provider integrations perform hash lookups rather than uploading or detonating the file.
+CyberScan Lite maps provider responses into a consistent evidence format. Files are hashed locally, and providers receive hash lookups rather than uploaded or detonated files.
 
 | Provider | Current role |
 | --- | --- |
@@ -104,7 +104,7 @@ CyberScan Lite normalizes provider responses into a shared evidence contract. Up
 | Hybrid Analysis | Lookup of prior sandbox/report intelligence by hash; no file upload |
 | CIRCL Hashlookup | Known-file context and KnownMalicious evidence |
 
-Providers can return states such as found, not found, unavailable, rate limited, authentication error, or disabled. Operational failure and absence of a reputation match are never converted into a clean verdict.
+Providers may report a match, no match, an outage, rate limiting, an authentication error, or a disabled state. A failed lookup or missing reputation data never becomes a clean verdict.
 
 ## Quick Scan Modes
 
@@ -116,7 +116,7 @@ Providers can return states such as found, not found, unavailable, rate limited,
 - Calculates MD5, SHA-1, and SHA-256 fingerprints
 - Runs local static analysis and hash reputation checks
 
-Local analysis includes lightweight checks for extension/signature mismatches, deceptive double extensions, suspicious filenames and commands, Windows executable indicators, Office macro structures, runnable archive contents, and contextual byte entropy. Findings include severity and explanations; they are indicators, not malware-detection certainty.
+Local analysis checks for extension and signature mismatches, deceptive double extensions, suspicious filenames and commands, Windows executable indicators, Office macro structures, runnable archive contents, and contextual byte entropy. Each finding includes a severity and explanation. These checks provide indicators, not certainty that malware is present.
 
 ### SHA-256 Hash Reputation
 
@@ -153,7 +153,7 @@ Generated databases and PDF reports are local runtime artifacts and are excluded
 
 ## Provider Usage / API Tracking
 
-The backend records sanitized provider-usage events for completed API and cache activity. The Dashboard reports provider readiness, API calls, cache hits, configuration state, last activity, and truthful quota wording when exact quota information is unavailable.
+The backend records sanitized events for provider lookups and cache activity. The Dashboard summarizes provider readiness, API calls, cache hits, configuration, and recent activity. When exact quota data is unavailable, it says so.
 
 Provider usage is internal operational metadata. The Dashboard never receives API keys, raw provider responses, or environment-file contents.
 
@@ -325,6 +325,6 @@ Potential future work—not current functionality—includes:
 
 ## Project Status
 
-CyberScan Lite is a functional V1 portfolio checkpoint with Quick Scan file and SHA-256 modes, four hash-reputation providers, explainable local analysis and verdicts, account-scoped history and reports, dashboard statistics, provider-usage tracking, and automated tests. Hosted Postgres and object storage are supported by configuration but are not provisioned by this repository.
+CyberScan Lite is a working portfolio project with file and SHA-256 Quick Scan modes, four hash-reputation providers, explainable local analysis, account-scoped history and reports, dashboard statistics, provider-usage tracking, and automated tests. The code supports hosted PostgreSQL and object storage, but those services must be provisioned and configured separately.
 
 It remains a local/demo-oriented application and should be treated as a safety-analysis aid rather than a production security control.
